@@ -1,0 +1,170 @@
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>云计算省赛题库 · 测试</title><style>
+*{box-sizing:border-box}body{margin:0;background:#0f1115;color:#e8e5de;font:15px/1.75 "PingFang SC","Microsoft YaHei",sans-serif}
+#app{max-width:760px;margin:0 auto;padding:18px 16px 70px}
+.bar{display:flex;justify-content:space-between;font-size:13px;color:#8b93a1;margin-bottom:10px}
+.prog{height:4px;background:#22262f;border-radius:2px;overflow:hidden;margin-bottom:18px}.prog i{display:block;height:100%;background:#e8a33d;transition:.2s}
+.tag{display:inline-block;font-size:12px;color:#6aa6d8;border:1px solid #2a2f3a;border-radius:4px;padding:1px 7px;margin-right:6px}
+h2{font-size:17px;line-height:1.7;margin:8px 0 16px;font-weight:600}
+.opt{border:1px solid #2a2f3a;background:#171a21;border-radius:10px;padding:12px 14px;margin:8px 0;cursor:pointer;display:flex;gap:10px;transition:.15s}
+.opt:hover{border-color:#3d4454}.opt b{color:#8b93a1;font-weight:600;min-width:16px}
+.opt.pick{border-color:#e8a33d;background:#1e222b}
+.opt.ok{border-color:#4fb0a5;background:rgba(79,176,165,.12)}.opt.ok b{color:#4fb0a5}
+.opt.no{border-color:#d9604f;background:rgba(217,96,79,.12)}.opt.no b{color:#d9604f}
+.fb{margin-top:14px;border-left:3px solid #4fb0a5;background:#171a21;padding:10px 14px;border-radius:6px;font-size:14px}
+.fb.bad{border-left-color:#d9604f}.fb b{display:block;margin-bottom:4px}
+.btns{display:flex;gap:10px;margin-top:18px;flex-wrap:wrap}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #2a2f3a;background:#1e222b;color:#e8e5de;padding:9px 16px}
+button.p{background:#e8a33d;border-color:#e8a33d;color:#1a1206;font-weight:600}button:disabled{opacity:.35;cursor:default}
+.grid{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.chip{padding:6px 13px;border-radius:20px;border:1px solid #2a2f3a;font-size:13px;cursor:pointer;color:#8b93a1}
+.chip.on{background:#e8a33d;border-color:#e8a33d;color:#1a1206;font-weight:600}
+.num{font-size:38px;color:#e8a33d;font-weight:700;line-height:1.2}
+.w{border:1px solid #2a2f3a;border-radius:10px;padding:10px 14px;margin:10px 0;font-size:13.5px}.w p{margin:5px 0}.w .a{color:#4fb0a5}
+.mut{color:#8b93a1;font-size:13px}
+</style></head><body><div id="app"></div><script>
+const Q=[
+{ s:'赛制',t:'single',q:'本项目竞赛设几个模块？',o:['1个','2个','3个','4个'],a:[0],e:'技术文件规定设1个模块，须在6小时内完成。' },
+{ s:'赛制',t:'single',q:'竞赛时间安排是？',o:['8:00–14:00','8:30–14:30','9:00–15:00','8:30–12:30'],a:[1],e:'表2-1：8:30–14:30，技能实操6小时。' },
+{ s:'赛制',t:'single',q:'总成绩由哪两部分组成？',o:['实操100分','GameDay面板60分＋架构40分','面板80＋架构20','架构60＋面板40'],a:[1],e:'表2-2 分数权重：面板分60＋架构分40，合计100。' },
+{ s:'赛制',t:'single',q:'面板分第一名换算后得多少？',o:['100','60','50','30'],a:[1],e:'第一名60分，最后一名0分，中位名次30分。' },
+{ s:'赛制',t:'single',q:'面板分中位名次换算后得多少？',o:['60','45','30','0'],a:[2],e:'中位名次按30计，中位以上、以下各自区间内线性折算。' },
+{ s:'赛制',t:'single',q:'面板分最后一名换算后得多少？',o:['30','10','0','60'],a:[2],e:'最后一名计0分。' },
+{ s:'赛制',t:'single',q:'总人数为偶数时，中位名次如何计算？',o:['总人数/2','总人数/2+1','(总人数+1)/2','总人数-1'],a:[1],e:'文件括注：总人数为偶数情况，中位名次选手为 总人数/2+1。' },
+{ s:'赛制',t:'single',q:'架构分由几名裁判打分？',o:['1名','2名','至少3名为一组','5名以上'],a:[2],e:'至少3名裁判为一组，各自单独评分，算平均权重分再乘子项分值。' },
+{ s:'赛制',t:'single',q:'架构评分的权重可取哪些值？',o:['0–5分','0或1','0–10分','1或2'],a:[1],e:'0分＝各方面均低于行业标准；1分＝达到行业标准。' },
+{ s:'赛制',t:'single',q:'架构分权重为0分，包含以下哪种情况？',o:['只做了一半','各方面均低于行业标准，包括未做尝试','用错了工具','超时未交'],a:[1],e:'原文：0分——各方面均低于行业标准，包括“未做尝试”。' },
+{ s:'赛制',t:'single',q:'总成绩并列时如何排名？',o:['按抽签号','按完成时间，用时短者在前','并列同名次','按架构分高低'],a:[1],e:'成绩并列则依次按完成时间排名，用时短者在前。' },
+{ s:'赛制',t:'single',q:'关于赛题公布，正确的说法是？',o:['赛前全部公布','不公布赛题，赛前公布样题','赛后公布','只公布评分表'],a:[1],e:'赛题赛前必须严加保密，不公布赛题，比赛前公布样题。' },
+{ s:'赛制',t:'tf',q:'本竞赛采用百分制。',o:['正确','错误'],a:[0],e:'文件原文：本次竞赛采用百分制。' },
+{ s:'赛制',t:'single',q:'本竞赛的考核方式是？',o:['理论笔试','技能实操','答辩','笔试＋实操'],a:[1],e:'以技能实操为竞赛模式，考查分析、设计、部署、测试、监控能力。' },
+{ s:'赛制',t:'single',q:'架构评分表样例中五项合计多少分？',o:['8分','9分','10分','12分'],a:[2],e:'2+1+2+2+2＝10。注意这是样例，实际评分表以比赛时为准。' },
+{ s:'规则',t:'single',q:'迟到多久以上不得入场？',o:['10分钟','20分钟','30分钟','60分钟'],a:[2],e:'迟到30分钟以上者不得入场，按自动弃权处理。' },
+{ s:'规则',t:'tf',q:'允许使用ChatGPT等AIGC系统获取帮助。',o:['正确','错误'],a:[1],e:'参赛选手须知第11条：禁止使用基于AIGC技术系统获取帮助，如ChatGPT等。' },
+{ s:'规则',t:'multi',q:'允许带入考场的物品有哪些？',o:['竞赛抽签单','身份证','参赛证','手机','纸质复习资料'],a:[0,1,2],e:'除抽签单、身份证、参赛证外，不得携带任何物品进入考场。' },
+{ s:'规则',t:'tf',q:'午餐时间（11:40–12:10）包含在比赛时间内。',o:['正确','错误'],a:[0],e:'表3-1注明：选手午餐时间包含在比赛时间内。' },
+{ s:'规则',t:'tf',q:'喝水、进食、上洗手间的耗时一律计入竞赛时间。',o:['正确','错误'],a:[0],e:'选手须知第5条。' },
+{ s:'规则',t:'single',q:'本赛项预设工位多少个？',o:['8个','12个','16个','20个'],a:[2],e:'预设工位数16个。' },
+{ s:'规则',t:'single',q:'项目场地总面积是多少？',o:['100.4㎡','128.4㎡','148.4㎡','1284㎡'],a:[1],e:'场地总面积128.4㎡（长12m、宽10.7m）。' },
+{ s:'规则',t:'single',q:'单个工位面积是多少？',o:['0.36㎡','0.48㎡','0.6㎡','0.8㎡'],a:[1],e:'0.48㎡，长0.8m×宽0.6m。' },
+{ s:'规则',t:'single',q:'工位之间的间隔是多少？',o:['0.5m','0.6m','0.8m','1m'],a:[2],e:'工位间隔0.8m。' },
+{ s:'规则',t:'tf',q:'因非本人违规操作导致设备中断，中断时间不计入正式比赛时间。',o:['正确','错误'],a:[0],e:'设备恢复后可根据处理时间补足比赛时间；因个人原因导致的则计入且不补偿。' },
+{ s:'规则',t:'single',q:'最终成绩在实操比赛全部结束后多久内公布？',o:['1小时','6小时','24小时','48小时'],a:[2],e:'全部结束后24小时内公布最终成绩。' },
+{ s:'规则',t:'single',q:'对评判结果有异议，书面申诉的时限是？',o:['结束后1小时内','结束后24小时内','当场提出','赛后3天'],a:[0],e:'可在比赛结束后1小时之内向监督仲裁工作组提出书面申诉，超时不予受理。' },
+{ s:'规则',t:'single',q:'选手出生日期要求是？',o:['2000年1月1日以后','2003年1月1日以后','2005年1月1日以后','无限制'],a:[1],e:'选手应为2003年1月1日以后出生。' },
+{ s:'规则',t:'single',q:'本赛项参赛形式是？',o:['单人赛','双人赛','三人团队','不限'],a:[0],e:'各队伍选手人数：本赛项为单人赛。' },
+{ s:'网络',t:'single',q:'VPC网段 10.0.0.0/16 最多能切出多少个 /24 子网？',o:['16','64','256','1024'],a:[2],e:'/16到/24相差8位，2的8次方＝256个。' },
+{ s:'网络',t:'multi',q:'架构评分表要求VPC“至少双可用区”，这样做的作用是？',o:['提高可用性与容灾能力','满足可靠性要求','降低带宽成本','可用区之间自动负载均衡'],a:[0,1],e:'双AZ是可靠性与高可用的基础，也是架构分的直接评分点。' },
+{ s:'网络',t:'single',q:'NAT网关应部署在哪里？',o:['私有子网','公有子网','VPC之外','互联网网关内部'],a:[1],e:'NAT网关放在公有子网，让私有子网借道出网、又不能被外部主动访问。' },
+{ s:'网络',t:'single',q:'私有子网里的实例要访问公网，流量经过谁？',o:['互联网网关','NAT网关','负载均衡器','DNS'],a:[1],e:'私有子网默认路由指向NAT网关，由NAT代其出网。' },
+{ s:'网络',t:'single',q:'公有子网路由表中 0.0.0.0/0 应指向？',o:['NAT网关','互联网网关(IGW)','虚拟私有网关','本地路由'],a:[1],e:'公有子网靠IGW直接出公网。' },
+{ s:'网络',t:'single',q:'双AZ＋公有/私有子网的典型环境，至少需要几张路由表？',o:['1张','2张','3张','4张'],a:[2],e:'VPC主路由表、公有路由表（指向IGW）、私有路由表（指向NAT），共3张。' },
+{ s:'网络',t:'single',q:'RDS数据库应放在哪里？',o:['公有子网','私有子网','互联网网关侧','安全组之外'],a:[1],e:'数据库不对外暴露是最基本的安全要求，放私有子网。' },
+{ s:'网络',t:'tf',q:'一个子网可以横跨多个可用区。',o:['正确','错误'],a:[1],e:'一个子网只属于一个可用区，双AZ要靠建多个子网实现。' },
+{ s:'网络',t:'single',q:'网络地址划分最核心的要求是？',o:['尽量用最大网段','地址不重叠且满足题目规模要求','全部用/24','随机分配'],a:[1],e:'题目给定掩码后要算得准：不重叠、够用、不浪费。' },
+{ s:'网络',t:'single',q:'双可用区环境下NAT网关数量通常为？',o:['1个','2个（每个可用区1个）','4个','不需要'],a:[1],e:'每个AZ一个NAT，避免单点故障。' },
+{ s:'网络',t:'multi',q:'网络架构设计要针对“题目考察的服务”考虑哪些点？',o:['子网分层（公有/私有）','出口设计（IGW/NAT）','安全组与访问控制','服务器的CPU型号'],a:[0,1,2],e:'网络资源划分考的是架构针对性，不是硬件选型。' },
+{ s:'网络',t:'tf',q:'安全组应遵循最小放通原则，只开放业务必需端口。',o:['正确','错误'],a:[0],e:'最小权限是安全性的基本要求，也是架构评分会看的行为。' },
+{ s:'搭建',t:'single',q:'技术文件指定用哪些工具连接云上服务器？',o:['FinalShell或MobaXterm','PuTTY或Xshell','TeamViewer','浏览器控制台'],a:[1],e:'原文：使用PuTTY或者Xshell等工具连接云上服务器。' },
+{ s:'搭建',t:'single',q:'用PuTTY连接EC2，密钥需要什么格式？',o:['.pem','.ppk','.cer','.key'],a:[1],e:'PuTTY用.ppk，需先用PuTTYgen把.pem转换；Xshell可直接用.pem。' },
+{ s:'搭建',t:'single',q:'用户数据脚本的第一行必须是？',o:['#!/bin/sh','#!/bin/bash','#/bin/bash','!!/bin/bash'],a:[1],e:'shebang必须准确，写错则脚本不执行、服务起不来。' },
+{ s:'搭建',t:'multi',q:'云计算运维五大支柱包括哪些？',o:['安全性','效能效率','可靠性','卓越运营','成本最优化'],a:[0,1,2,3,4],e:'文件明确列出这五根支柱，是服务功能搭建的评判维度。' },
+{ s:'搭建',t:'single',q:'选t3.micro而不是更大的实例规格，主要体现哪根支柱？',o:['安全性','可靠性','成本最优化','卓越运营'],a:[2],e:'按需选最小够用规格，是成本最优化的典型动作。' },
+{ s:'搭建',t:'single',q:'把应用部署到两个可用区，主要体现哪根支柱？',o:['成本最优化','可靠性','效能效率','卓越运营'],a:[1],e:'跨AZ部署消除单点，属于可靠性。' },
+{ s:'搭建',t:'single',q:'给所有资源打标签、建监控告警，主要体现哪根支柱？',o:['卓越运营','安全性','成本最优化','可靠性'],a:[0],e:'标签与监控让资源可管理、可追溯，属于卓越运营；标签同时是架构评分点。' },
+{ s:'搭建',t:'single',q:'安全组只放通80/443/22，主要体现哪根支柱？',o:['安全性','可靠性','效能效率','成本最优化'],a:[0],e:'最小权限访问控制属于安全性。' },
+{ s:'搭建',t:'single',q:'网站访问不了，第一步应查什么？',o:['重装系统','安全组是否放通对应端口','换个浏览器','重建VPC'],a:[1],e:'先查安全组端口，再查进程是否启动、服务是否监听。' },
+{ s:'搭建',t:'tf',q:'点“启动实例”后资源显示创建中，应立即判定失败重做。',o:['正确','错误'],a:[1],e:'创建需要1–2分钟，刷新只会让你误判。' },
+{ s:'伸缩',t:'single',q:'伸缩组要真正承接流量，必须挂接什么？',o:['弹性IP','目标组','快照','密钥对'],a:[1],e:'启动模板、子网、目标组三样对齐，伸缩组才能接管流量。' },
+{ s:'伸缩',t:'single',q:'架构评分表要求自动扩缩组使用至少几个可用区？',o:['1个','2个','3个','4个'],a:[1],e:'评分点原文：自动扩缩组使用至少双可用区。' },
+{ s:'伸缩',t:'single',q:'目标跟踪策略“平均CPU 60%”的含义是？',o:['CPU固定为60%','平均CPU超过60%则扩容，低于则收缩','只监控不动作','限制CPU上限'],a:[1],e:'目标跟踪是围绕目标值自动扩缩，属于性能效率＋成本最优化的平衡。' },
+{ s:'伸缩',t:'single',q:'练习环境里期望容量建议设为？',o:['1','2','10','50'],a:[1],e:'每一台都在计费，练习设2足够验证效果。' },
+{ s:'伸缩',t:'multi',q:'启动模板通常包含哪些内容？',o:['AMI镜像','实例类型','密钥对','用户数据','可用区数量'],a:[0,1,2,3],e:'模板固化“怎么起一台机器”，可用区数量由伸缩组选子网决定。' },
+{ s:'伸缩',t:'single',q:'目标健康检查不通过的实例会怎样？',o:['被重启','从负载均衡摘除','被删除','自动换可用区'],a:[1],e:'健康检查不过的实例会被摘掉，不再接流量。' },
+{ s:'伸缩',t:'single',q:'配置自动伸缩主要对应哪根支柱？',o:['安全性','性能效率','成本最优化','卓越运营'],a:[1],e:'按需扩缩同时提升性能效率并控制成本，重心在性能效率。' },
+{ s:'伸缩',t:'tf',q:'只创建伸缩组、不挂目标组，实例一样能接到流量。',o:['正确','错误'],a:[1],e:'不挂目标组等于没有入口，伸缩组扩出来的实例接不到任何请求。' },
+{ s:'排错',t:'single',q:'目标组里所有目标都unhealthy，最先排查什么？',o:['实例CPU','健康检查路径是否真实存在','可用区数量','密钥对'],a:[1],e:'健康检查路径写错，是目标组全unhealthy的第一大原因。' },
+{ s:'排错',t:'single',q:'健康检查路径的正确要求是？',o:['随便写个/','必须是后端真实存在的路径','必须写成完整URL','只能写/index.html'],a:[1],e:'路径必须真实存在且返回200，否则一直不健康。' },
+{ s:'排错',t:'multi',q:'故障排除模块要识别并修复的预设异常包括？',o:['服务中断','性能下降','安全漏洞','代码风格问题'],a:[0,1,2],e:'文件原文列举的正是这三类。' },
+{ s:'排错',t:'single',q:'服务完全打不开，最先看什么？',o:['账单','安全组端口、实例状态、进程是否在跑','实例标签','区域语言设置'],a:[1],e:'按链路从外到内排：安全组→实例状态→进程监听→应用日志。' },
+{ s:'排错',t:'single',q:'服务变慢（性能下降），应先看什么？',o:['监控指标（CPU/内存/网络）','直接重建实例','更换镜像','改密码'],a:[0],e:'先量化再动手，没数据就重建属于瞎猜。' },
+{ s:'排错',t:'single',q:'以下哪项最典型地属于“安全漏洞”？',o:['安全组对0.0.0.0/0开放22端口','实例规格偏小','没有用负载均衡','没有打标签'],a:[0],e:'全网开放管理端口是最典型的安全漏洞。' },
+{ s:'排错',t:'single',q:'RDS连接不上，先查什么？',o:['密码复杂度','RDS安全组与子网路由是否放通数据库端口','是否打了标签','可用区名称好不好听'],a:[1],e:'连不上先看网络通不通，再怀疑账号密码。' },
+{ s:'排错',t:'tf',q:'“服务中断”是文件明确列出的要识别异常类型之一。',o:['正确','错误'],a:[0],e:'原文：识别并修复预设的系统异常（如服务中断、性能下降、安全漏洞）。' }
+];
+const SEC=['全部','赛制','规则','网络','搭建','伸缩','排错'];
+let S={sec:'全部',sh:false,list:[],i:0,ans:{},pick:{},lock:{},done:false,t0:0,tm:null};
+const $=i=>document.getElementById(i);
+const fmt=ms=>{const s=ms/1000|0;return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const eq=(a,b)=>!!a&&!!b&&a.length===b.length&&a.every(x=>b.indexOf(x)>-1);
+function pool(){let p=Q.map((q,i)=>i).filter(i=>S.sec==='全部'||Q[i].s===S.sec);if(S.sh){for(let i=p.length-1;i>0;i--){const j=Math.random()*(i+1)|0;const t=p[i];p[i]=p[j];p[j]=t}}return p}
+function start(ids){S.list=ids&&ids.length?ids.slice():pool();S.ans={};S.pick={};S.lock={};S.i=0;S.done=false;S.t0=Date.now();clearInterval(S.tm);S.tm=setInterval(()=>{const c=$('clk');if(c)c.textContent=fmt(Date.now()-S.t0)},500);render()}
+function home(){clearInterval(S.tm);S.list=[];S.done=false;render()}
+function saveWrong(ids){try{const old=JSON.parse(localStorage.getItem('cce_wrong')||'[]');const set=new Set(old.concat(ids));localStorage.setItem('cce_wrong',JSON.stringify([...set]))}catch(e){}}
+function render(){
+ const A=$('app');
+ if(S.done)return res(A);
+ if(!S.list.length)return hm(A);
+ const id=S.list[S.i],q=Q[id],rev=!!S.lock[id];
+ const sel=rev?S.ans[id]:(S.pick[id]||[]);
+ let h='<div class="bar"><span>第 '+(S.i+1)+' / '+S.list.length+' 题</span><span>用时 <span id="clk">'+fmt(Date.now()-S.t0)+'</span></span></div>';
+ h+='<div class="prog"><i style="width:'+((S.i+(rev?1:0))/S.list.length*100)+'%"></i></div>';
+ h+='<div><span class="tag">'+q.s+'</span><span class="tag">'+(q.t==='multi'?'多选':q.t==='tf'?'判断':'单选')+'</span></div>';
+ h+='<h2>'+q.q+'</h2>';
+ q.o.forEach((o,k)=>{
+  let c='opt';const p=sel.indexOf(k)>-1;
+  if(p)c+=' pick';
+  if(rev&&p)c+=eq(sel,q.a)?' ok':' no';
+  if(rev&&!p&&q.a.indexOf(k)>-1)c+=' ok';
+  h+='<div class="'+c+'" data-k="'+k+'"><b>'+'ABCDE'[k]+'</b><span>'+o+'</span></div>';
+ });
+ if(rev){const ok=eq(sel,q.a);h+='<div class="fb'+(ok?'':' bad')+'"><b>'+(ok?'✓ 答对了':'✗ 答错了')+'</b>'+q.e+'</div>'}
+ else if(q.t==='multi')h+='<div class="btns"><button class="p" id="sub">提交答案</button></div>';
+ h+='<div class="btns"><button id="pv"'+(S.i?'':' disabled')+'>上一题</button>';
+ h+=S.i<S.list.length-1?'<button class="p" id="nx">下一题</button>':'<button class="p" id="fin">交卷</button>';
+ h+='<button id="quit">退出</button></div>';
+ A.innerHTML=h;
+ A.querySelectorAll('.opt').forEach(el=>el.onclick=()=>{
+  const k=+el.dataset.k;if(rev)return;
+  if(q.t==='multi'){const cur=S.pick[id]||[];const at=cur.indexOf(k);if(at<0)cur.push(k);else cur.splice(at,1);S.pick[id]=cur.slice();render()}
+  else{S.ans[id]=[k];S.lock[id]=1;render()}
+ });
+ const sub=$('sub');if(sub)sub.onclick=()=>{if(!(S.pick[id]||[]).length)return;S.ans[id]=(S.pick[id]||[]).slice();S.lock[id]=1;render()};
+ const pv=$('pv');if(pv)pv.onclick=()=>{S.i--;render()};
+ const nx=$('nx');if(nx)nx.onclick=()=>{S.i++;render()};
+ const fin=$('fin');if(fin)fin.onclick=()=>{S.done=true;clearInterval(S.tm);render()};
+ $('quit').onclick=home;
+}
+function res(A){
+ let c=0,wr=[];
+ S.list.forEach(id=>{if(eq(S.ans[id],Q[id].a))c++;else wr.push(id)});
+ saveWrong(wr);
+ let h='<div class="num">'+Math.round(c/S.list.length*100)+'<span style="font-size:16px;color:#8b93a1"> 分</span></div>';
+ h+='<p class="mut">'+c+' / '+S.list.length+' 题正确　用时 '+fmt(Date.now()-S.t0)+'　错题 '+wr.length+' 道（已存本地错题本）</p>';
+ h+='<div class="btns"><button class="p" id="again">再来一轮</button>';
+ if(wr.length)h+='<button id="redo">只练这 '+wr.length+' 道错题</button>';
+ h+='<button id="back">换板块</button></div>';
+ if(wr.length){h+='<h2 style="margin-top:26px">错题回顾</h2>';
+  wr.forEach(id=>{const q=Q[id];h+='<div class="w"><p class="mut">'+q.s+' · '+(q.t==='multi'?'多选':q.t==='tf'?'判断':'单选')+'</p><p><b>'+q.q+'</b></p><p class="a">正确答案：'+q.a.map(k=>'ABCDE'[k]+'. '+q.o[k]).join('　')+'</p><p>'+q.e+'</p></div>'})}
+ A.innerHTML=h;
+ $('again').onclick=()=>start(S.list);
+ $('back').onclick=home;
+ const rd=$('redo');if(rd)rd.onclick=()=>start(wr);
+}
+function hm(A){
+ let w=[];try{w=JSON.parse(localStorage.getItem('cce_wrong')||'[]')}catch(e){}
+ w=w.filter(i=>i>=0&&i<Q.length);
+ let h='<div class="num">'+Q.length+'</div><p class="mut">道题 · 依据第三届山东省职业技能大赛云计算项目技术工作文件整理：赛制评分、竞赛规则、网络划分、服务搭建、自动伸缩、故障排除。</p>';
+ h+='<div class="grid">'+SEC.map(s=>'<div class="chip'+(S.sec===s?' on':'')+'" data-s="'+s+'">'+s+(s==='全部'?'':' '+Q.filter(q=>q.s===s).length)+'</div>').join('')+'</div>';
+ h+='<div class="grid"><div class="chip'+(S.sh?' on':'')+'" id="sh">乱序出题</div></div>';
+ h+='<div class="btns"><button class="p" id="go">开始测试</button>';
+ if(w.length)h+='<button id="wo">练历史错题（'+w.length+'）</button>';
+ h+='</div>';
+ h+='<p class="mut" style="margin-top:24px">单选和判断点一下即判；多选点完选项按“提交答案”。成绩只存在本机浏览器，换设备不同步。</p>';
+ A.innerHTML=h;
+ A.querySelectorAll('.chip[data-s]').forEach(el=>el.onclick=()=>{S.sec=el.dataset.s;render()});
+ $('sh').onclick=()=>{S.sh=!S.sh;render()};
+ $('go').onclick=()=>start();
+ const wo=$('wo');if(wo)wo.onclick=()=>start(w);
+}
+render();
+</script></body></html>
