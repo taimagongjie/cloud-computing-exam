@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>云计算题库 · 通杀版</title><style>
+<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="云计算赛项题库 · 125 题离线刷题：14 个板块，自动判分与错题本，进度只存本机。"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#0f1115"><title>云计算题库 · 通杀版</title><style>
 *{box-sizing:border-box}body{margin:0;background:#0f1115;color:#e8e5de;font:15px/1.75 "PingFang SC","Microsoft YaHei",sans-serif}
 #app{max-width:760px;margin:0 auto;padding:18px 16px 70px}
 .bar{display:flex;justify-content:space-between;font-size:13px;color:#8b93a1;margin-bottom:10px}
@@ -155,10 +155,14 @@ const $=i=>document.getElementById(i);
 const fmt=ms=>{const s=ms/1000|0;return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
 const eq=(a,b)=>!!a&&!!b&&a.length===b.length&&a.every(x=>b.indexOf(x)>-1);
 function pool(){let p=Q.map((q,i)=>i).filter(i=>S.sec==='全部'||Q[i].s===S.sec);if(S.sh){for(let i=p.length-1;i>0;i--){const j=Math.random()*(i+1)|0;const t=p[i];p[i]=p[j];p[j]=t}}return p}
-function start(ids){S.list=ids&&ids.length?ids.slice():pool();S.ans={};S.pick={};S.lock={};S.i=0;S.done=false;S.t0=Date.now();clearInterval(S.tm);S.tm=setInterval(()=>{const c=$('clk');if(c)c.textContent=fmt(Date.now()-S.t0)},500);render()}
+function start(ids){S.list=ids&&ids.length?ids.slice():pool();S.ans={};S.pick={};S.lock={};S.i=0;S.done=false;clearProg();S.t0=Date.now();clearInterval(S.tm);S.tm=setInterval(()=>{const c=$('clk');if(c)c.textContent=fmt(Date.now()-S.t0)},500);render()}
 function home(){clearInterval(S.tm);S.list=[];S.done=false;render()}
 function saveWrong(ids){try{const old=JSON.parse(localStorage.getItem('cce_wrong')||'[]');const set=new Set(old.concat(ids));localStorage.setItem('cce_wrong',JSON.stringify([...set]))}catch(e){}}
+const PKEY='cce_prog';
+function saveProg(){try{localStorage.setItem(PKEY,JSON.stringify({sec:S.sec,sh:S.sh,list:S.list,i:S.i,ans:S.ans,pick:S.pick,lock:S.lock,t0:S.t0}))}catch(e){}}
+function clearProg(){try{localStorage.removeItem(PKEY)}catch(e){}}
 function render(){
+ if(S.list.length&&!S.done)saveProg();
  const A=$('app');
  if(S.done)return res(A);
  if(!S.list.length)return hm(A);
@@ -189,7 +193,7 @@ function render(){
  const sub=$('sub');if(sub)sub.onclick=()=>{if(!(S.pick[id]||[]).length)return;S.ans[id]=(S.pick[id]||[]).slice();S.lock[id]=1;render()};
  const pv=$('pv');if(pv)pv.onclick=()=>{S.i--;render()};
  const nx=$('nx');if(nx)nx.onclick=()=>{S.i++;render()};
- const fin=$('fin');if(fin)fin.onclick=()=>{S.done=true;clearInterval(S.tm);render()};
+ const fin=$('fin');if(fin)fin.onclick=()=>{S.done=true;clearInterval(S.tm);clearProg();render()};
  $('quit').onclick=home;
 }
 function res(A){
@@ -217,12 +221,32 @@ function hm(A){
  h+='<div class="btns"><button class="p" id="go">开始测试</button>';
  if(w.length)h+='<button id="wo">练历史错题（'+w.length+'）</button>';
  h+='</div>';
- h+='<p class="mut" style="margin-top:24px">单选判断点一下即判；多选点完按“提交答案”。成绩与错题只存在本机浏览器。</p>';
+ let pg=null;try{pg=JSON.parse(localStorage.getItem(PKEY)||'null')}catch(e){}
+ if(pg&&pg.list){pg.list=pg.list.filter(i=>i>=0&&i<Q.length);pg.i=Math.min(pg.i||0,pg.list.length-1)}
+ if(pg&&pg.list.length)h+='<div class="btns"><button id="rsm">▶ 继续上次（第 '+(pg.i+1)+' / '+pg.list.length+' 题）</button></div>';
+ h+='<p class="mut" style="margin-top:24px">单选判断点一下即判；多选点完按“提交答案”。成绩与错题只存在本机浏览器。电脑键盘可用：1-5 选择 · Enter 提交/下一题 · ←→ 翻题；中途退出再进，可“继续上次”。</p>';
  A.innerHTML=h;
  A.querySelectorAll('.chip[data-s]').forEach(el=>el.onclick=()=>{S.sec=el.dataset.s;render()});
  $('sh').onclick=()=>{S.sh=!S.sh;render()};
  $('go').onclick=()=>start();
  const wo=$('wo');if(wo)wo.onclick=()=>start(w);
+ const rp=$('rsm');if(rp)rp.onclick=()=>{S.sec=pg.sec||'全部';S.sh=!!pg.sh;S.list=pg.list;S.ans=pg.ans||{};S.pick=pg.pick||{};S.lock=pg.lock||{};S.i=pg.i;S.done=false;S.t0=pg.t0||Date.now();clearInterval(S.tm);S.tm=setInterval(()=>{const c=$('clk');if(c)c.textContent=fmt(Date.now()-S.t0)},500);render()};
 }
+document.addEventListener('keydown',function(ev){
+ if(S.done||!S.list.length)return;
+ const id=S.list[S.i],q=Q[id],rev=!!S.lock[id],k=ev.key;
+ if(document.activeElement&&document.activeElement.tagName==='BUTTON'&&k==='Enter')return;
+ if(k>='1'&&k<='5'&&!rev&&+k-1<q.o.length){
+  const ki=+k-1;
+  if(q.t==='multi'){const cur=S.pick[id]||[];const at=cur.indexOf(ki);if(at<0)cur.push(ki);else cur.splice(at,1);S.pick[id]=cur.slice();render()}
+  else{S.ans[id]=[ki];S.lock[id]=1;render()}
+  return;
+ }
+ if(k==='Enter'){
+  if(!rev&&q.t==='multi'){if((S.pick[id]||[]).length){S.ans[id]=S.pick[id].slice();S.lock[id]=1;render()}}
+  else{if(S.i<S.list.length-1){S.i++;render()}else{S.done=true;clearInterval(S.tm);clearProg();render()}}
+ }else if(k==='ArrowLeft'&&S.i>0){S.i--;render()}
+ else if(k==='ArrowRight'&&S.i<S.list.length-1){S.i++;render()}
+});
 render();
 </script></body></html>
