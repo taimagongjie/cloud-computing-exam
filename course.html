@@ -432,7 +432,7 @@ const KEY='cc_learn_v1';
 let P={done:[],picked:{}};
 try{const r=localStorage.getItem(KEY); if(r)P={...P,...JSON.parse(r)};}catch(e){}
 let cur=0;
-function save(){try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(P));localStorage.setItem('cc_learn_at',String(Date.now()))}catch(e){}}
 const $=id=>document.getElementById(id);
 
 function nav(){

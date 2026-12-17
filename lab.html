@@ -66,7 +66,7 @@ const G=['全部','网络','计算','存储','数据库','伸缩','身份','监�
 const $=i=>document.getElementById(i);
 let st={tab:'lab',f:'全部',done:{}};
 try{st.done=JSON.parse(localStorage.getItem('cce_lab')||'{}')}catch(e){}
-function save(){try{localStorage.setItem('cce_lab',JSON.stringify(st.done))}catch(e){}}
+function save(){try{localStorage.setItem('cce_lab',JSON.stringify(st.done));localStorage.setItem('cce_lab_at',String(Date.now()))}catch(e){}}
 const CMD=[
 ['AWS CLI 基础','# 配置凭证\naws configure\n\n# 看当前身份\naws sts get-caller-identity\n\n# 列 S3 桶 / 传文件\naws s3 ls\naws s3 cp ./a.txt s3://你的桶/\n\n# 列实例（只看必要字段）\naws ec2 describe-instances --query "Reservations[].Instances[].[InstanceId,State.Name,PrivateIpAddress]" --output table\n\n# 开/关/重启\naws ec2 start-instances --instance-ids i-xxxx\naws ec2 stop-instances --instance-ids i-xxxx\n\n# 查目标组健康\naws elbv2 describe-target-health --target-group-arn <arn>'],
 ['Linux 排错五连','# 1. 服务在不在\nsystemctl status httpd\n\n# 2. 端口有没有听\nss -lntp | grep :80\n\n# 3. 磁盘满不满\ndf -h ; du -sh /* 2>/dev/null | sort -h | tail\n\n# 4. 内存与进程\nfree -h ; ps aux --sort=-%mem | head\n\n# 5. 日志\ntail -n 50 /var/log/messages\njournalctl -u httpd -n 50 --no-pager'],

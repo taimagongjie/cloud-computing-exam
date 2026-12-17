@@ -39,11 +39,21 @@ code{background:var(--s2);color:var(--ok);padding:1px 5px;border-radius:4px;font
 .bar{height:6px;background:var(--s2);border-radius:3px;overflow:hidden;margin:10px 0}
 .bar i{display:block;height:100%;background:var(--ok);width:0;transition:width .3s}
 .mut{color:var(--m);font-size:12.5px}
+.mini{padding:6px 12px;font-size:12.5px;margin:0}
+.result{font-family:Consolas,monospace;font-size:44px;color:var(--ok);line-height:1.1}
+.failrow{border-bottom:1px dashed var(--b);padding:8px 0;font-size:13px}
+.failrow b{color:var(--ok)}
+.btnrow{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
 </style></head><body><div class="wrap">
 
 <div class="top">
   <div><b>离线仿真训练台</b> <span class="mut">· 无需 AWS 账号</span></div>
   <div class="score">总分 <span id="total">0</span> / 100 · 用时 <span id="clock">0:00</span></div>
+  <div id="examZone" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span id="examInfo" class="mut" style="display:none">考场 · 剩余 <b id="examClock" style="color:var(--ok);font-family:Consolas,monospace">--:--</b></span>
+    <button id="examStart" class="mini">开始考场模式</button>
+    <button id="examSubmit" class="mini" style="display:none">交卷</button>
+  </div>
 </div>
 
 <h1>云计算竞赛 · 四模块全流程仿真</h1>
@@ -79,6 +89,7 @@ code{background:var(--s2);color:var(--ok);padding:1px 5px;border-radius:4px;font
 </div>
 
 </div>
+<script src="bank.js"></script>
 <script>
 // ---------- 数据 ----------
 const NET_STEPS = [
@@ -250,14 +261,154 @@ const TROUBLE = [
 
 // ---------- 状态 ----------
 const KEY='ccsim_v1';
-let S={net:0,build:0,scale:0,trouble:{},t0:Date.now()};
+const DRAFT_KEY='cce_exam_draft';
+const EXAM_KEY='cce_exam_v1';
+const WRONG_KEY='cce_wrong_v2';
+let S={net:0,build:0,scale:0,trouble:{},fails:{},t0:Date.now()};
 try{const raw=localStorage.getItem(KEY); if(raw){const o=JSON.parse(raw); S={...S,...o};}}catch(e){}
+if(!S.fails)S.fails={};
 let tab='net';
-function save(){S.t0=S.t0||Date.now();localStorage.setItem(KEY,JSON.stringify(S));}
+let DRAFT=null,RESULT=null,EXAM_DONE=false;
+try{DRAFT=JSON.parse(localStorage.getItem(DRAFT_KEY)||'null')}catch(e){}
+function save(){S.t0=S.t0||Date.now();S.at=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function saveDraft(){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(DRAFT))}catch(e){}}
+function clearDraft(){DRAFT=null;try{localStorage.removeItem(DRAFT_KEY)}catch(e){}}
 
 const DATA={net:{name:'① 网络资源划分',steps:NET_STEPS},build:{name:'② 服务功能搭建',steps:BUILD_STEPS},scale:{name:'③ 集群自动伸缩',steps:SCALE_STEPS}};
 const $=id=>document.getElementById(id);
 const norm=s=>(s||'').toString().trim().toLowerCase().replace(/\s+/g,' ');
+const plain=s=>(s||'').toString().replace(/<[^>]+>/g,'');
+
+/* ---------- 判分点与考场模式（P0-9） ---------- */
+const MODULES=[
+  {key:'net',name:'① 网络资源划分',total:NET_STEPS.length},
+  {key:'build',name:'② 服务功能搭建',total:BUILD_STEPS.length},
+  {key:'scale',name:'③ 集群自动伸缩',total:SCALE_STEPS.length},
+  {key:'trouble',name:'④ 故障排除',total:TROUBLE.length}
+];
+const MODULE_NAME={net:'① 网络',build:'② 搭建',scale:'③ 伸缩',trouble:'④ 排错'};
+const TOTAL_POINTS=MODULES.reduce((s,m)=>s+m.total,0);
+function passedOf(key){return key==='trouble'?Object.keys(S.trouble||{}).length:(S[key]||0)}
+function failKey(t,i,f){return t+':'+i+':'+f}
+function recordFail(t,i,step,field,your,correct){
+  S.fails[failKey(t,i,field)]={tab:t,idx:i,step:step,field:field,your:your||'（空）',correct:correct,at:Date.now()};
+}
+function clearFail(t,i,field){delete S.fails[failKey(t,i,field)]}
+function fmtLeft(ms){ms=Math.max(0,ms);const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function fmtUsed(sec){sec=Math.max(0,Math.round(sec||0));const m=Math.floor(sec/60);return m<60?m+' 分 '+String(sec%60).padStart(2,'0')+' 秒':Math.floor(m/60)+' 小时 '+String(m%60).padStart(2,'0')+' 分'}
+function examLeft(){return DRAFT?DRAFT.startAt+DRAFT.limitSec*1000-Date.now():0}
+function paintExam(){
+  const on=!!DRAFT&&!EXAM_DONE;
+  $('examInfo').style.display=on?'':'none';
+  $('examStart').style.display=on?'none':'';
+  $('examSubmit').style.display=on?'':'none';
+  if(on){
+    const left=examLeft();
+    $('examClock').textContent=fmtLeft(left);
+    $('examClock').style.color=left<=300000?'var(--bad)':'var(--ok)';
+    if(left<=300000&&!DRAFT.warn5){
+      DRAFT.warn5=true;saveDraft();
+      setTimeout(()=>alert('剩余 5 分钟：优先保证判分点覆盖率，别在单个字段上死磕。'),150);
+    }
+  }
+}
+function resetAll(){
+  S.net=0;S.build=0;S.scale=0;S.trouble={};S.fails={};S.t0=Date.now();save();
+}
+function beginExam(paper,skipConfirm){
+  if(!skipConfirm&&!confirm('开始考场模式：计时开始，仿真台进度清零，交卷后出成绩单。确定？'))return;
+  resetAll();
+  const limit=paper==='full180'?10800:5400;
+  DRAFT={paper:paper,startAt:Date.now(),limitSec:limit,fresh:false};
+  saveDraft();RESULT=null;EXAM_DONE=false;tab='net';
+  tabs();render();paintExam();
+}
+function enterExamFromDraft(){
+  if(!DRAFT)return;
+  if(DRAFT.fresh){resetAll();DRAFT.fresh=false;saveDraft()}
+  EXAM_DONE=false;RESULT=null;paintExam();render();
+}
+function submitExam(auto){
+  if(!DRAFT||EXAM_DONE)return;
+  if(!auto){
+    const done=passedOf('net')+passedOf('build')+passedOf('scale')+passedOf('trouble');
+    if(done<TOTAL_POINTS&&!confirm('还有 '+(TOTAL_POINTS-done)+' 个判分点没通过，确定交卷？'))return;
+  }
+  EXAM_DONE=true;
+  const end=Date.now();
+  const modules=MODULES.map(m=>{const p=passedOf(m.key);return {key:m.key,name:m.name,passed:p,total:m.total,score:Math.round(p/m.total*25)}});
+  const passed=modules.reduce((s,m)=>s+m.passed,0);
+  const panel=Math.round(passed/TOTAL_POINTS*100);
+  const failed=Object.keys(S.fails).map(k=>S.fails[k]);
+  const sess={id:'s'+end,paper:DRAFT.paper,startAt:DRAFT.startAt,endAt:end,limitSec:DRAFT.limitSec,
+    usedSec:Math.min(DRAFT.limitSec,Math.round((end-DRAFT.startAt)/1000)),
+    score:DRAFT.paper==='full180'?Math.round(panel*0.6):panel,panel:panel,arch:null,auto:!!auto,
+    sim:{passed:passed,total:TOTAL_POINTS,modules:modules},failed:failed,items:[],archItems:[],
+    note:auto?'时间到自动交卷':'手动交卷'};
+  try{
+    const ex=JSON.parse(localStorage.getItem(EXAM_KEY)||'{"sessions":[]}');
+    ex.sessions=ex.sessions||[];ex.sessions.push(sess);
+    if(ex.sessions.length>80)ex.sessions=ex.sessions.slice(-80);
+    localStorage.setItem(EXAM_KEY,JSON.stringify(ex));
+  }catch(e){}
+  try{
+    const wr=JSON.parse(localStorage.getItem(WRONG_KEY)||'{}');
+    failed.forEach(f=>{
+      const k='sim:'+f.tab+':'+f.idx+':'+(f.field||'');
+      const w=wr[k]||{n:0,src:'sim',rightStreak:0};
+      w.n++;w.lastAt=end;w.tab=f.tab;w.idx=f.idx;w.step=f.step;w.field=f.field;
+      w.lastPickText=f.your;w.correctText=Array.isArray(f.correct)?f.correct[0]:f.correct;
+      w.mastered=false;w.rightStreak=0;wr[k]=w;
+    });
+    localStorage.setItem(WRONG_KEY,JSON.stringify(wr));
+  }catch(e){}
+  clearDraft();
+  RESULT={sess:sess,auto:!!auto};
+  paintExam();render();
+}
+function retryStep(t,i){
+  RESULT=null;
+  Object.keys(S.fails).forEach(k=>{if(k.indexOf(t+':'+i+':')===0)delete S.fails[k]});
+  if(t==='trouble')delete S.trouble[i];
+  else if(S[t]>i)S[t]=i;
+  save();go(t);
+}
+function closeResult(){RESULT=null;render()}
+function renderResult(){
+  const s=RESULT.sess;
+  const cls=s.score>=85?'var(--ok)':s.score>=60?'var(--a)':'var(--bad)';
+  let h='<div class="card"><div class="stepn">'+(s.paper==='full180'?'全真压缩卷':'实操卷')+' · 成绩单 · '+new Date(s.startAt).toLocaleString('zh-CN',{hour12:false})+'</div>'+
+    '<div class="result" style="color:'+cls+'">'+s.score+'</div>'+
+    '<div class="mut">满分 '+(s.paper==='full180'?'100（面板 60 + 架构 40，架构待自评）':'100')+' · 用时 '+fmtUsed(s.usedSec)+
+    ' · '+(s.auto?'时间到自动交卷':'手动交卷')+'</div>'+
+    '<div class="bar" style="margin-top:12px"><i style="width:'+Math.min(100,s.score)+'%;background:'+cls+'"></i></div></div>';
+  h+='<div class="card"><h2 style="margin-top:0">模块分项</h2><table><tr><th>模块</th><th>判分点</th><th>得分</th></tr>';
+  s.sim.modules.forEach(m=>{h+='<tr><td>'+m.name+'</td><td>'+m.passed+' / '+m.total+'</td><td>'+m.score+' / 25</td></tr>'});
+  h+='</table></div>';
+  h+='<div class="card"><h2 style="margin-top:0">失败字段清单（'+s.failed.length+'）</h2>';
+  if(!s.failed.length)h+='<div class="okbox">没有失败字段，'+TOTAL_POINTS+' 个判分点全覆盖。</div>';
+  else s.failed.forEach(f=>{
+    h+='<div class="failrow"><div class="mut">'+(MODULE_NAME[f.tab]||f.tab)+' · 第 '+(f.idx+1)+' 步 · '+(f.field||'')+'</div>'+
+      '<div>'+f.step+'</div><div class="mut">你填的：'+f.your+'　→　<b>'+(Array.isArray(f.correct)?f.correct[0]:f.correct)+'</b></div>'+
+      '<div class="btnrow"><button class="mini" onclick="retryStep(\''+f.tab+'\','+f.idx+')">去重练这一步</button></div></div>';
+  });
+  h+='</div>';
+  h+='<div class="tip"><b>分数说明：</b>本地面板分是绝对覆盖率（已通过 ÷ '+TOTAL_POINTS+' × 100），真实赛场按同场排名折算（第一名 60、最后一名 0、中位 30）。架构 40 分到题库页自评，权重只有 0/1，没做尝试 = 0 分。</div>';
+  if(typeof BANK!=='undefined'){
+    const map={net:'网络',build:'搭建',scale:'伸缩',trouble:'排错'};
+    const secs=[];
+    s.sim.modules.forEach(m=>{if(m.passed<m.total&&secs.indexOf(map[m.key])<0)secs.push(map[m.key])});
+    if(secs.length){
+      h+='<div class="tip"><b>丢分板块对应题库：</b>'+secs.map(x=>'<a href="index.html?sec='+encodeURIComponent(x)+'" style="color:var(--blue)">'+x+' '+BANK.filter(q=>q.sec===x).length+' 题</a>').join(' · ')+'　先补 P0，再回来重练。</div>';
+    }
+  }
+  h+='<div class="card"><div class="btnrow">'+
+    '<button onclick="beginExam(\''+s.paper+'\',false)">再来一卷</button>'+
+    '<button class="ghost" onclick="closeResult()">继续练习</button>'+
+    '<button class="ghost" onclick="location.href=\'index.html?tab=stat\'">看成绩统计</button>'+
+    '<button class="ghost" onclick="location.href=\'start.html\'">回首页</button></div></div>';
+  $('app').innerHTML=h;
+}
 
 function tabs(){
   let h='';
@@ -268,7 +419,7 @@ function tabs(){
   }
   $('tabs').innerHTML=h;
 }
-function go(t){tab=t;tabs();render();}
+function go(t){RESULT=null;tab=t;tabs();render();}
 
 function score(){
   let s=0;
@@ -284,10 +435,16 @@ function updTop(){
   const m=Math.floor((Date.now()-S.t0)/60000);
   $('clock').textContent=Math.floor(m/60)+':'+String(m%60).padStart(2,'0');
 }
-setInterval(()=>{try{updTop()}catch(e){}},1000);
+setInterval(()=>{try{
+  if(DRAFT&&!EXAM_DONE){
+    if(examLeft()<=0){submitExam(true)}
+    else{paintExam();updTop()}
+  }else{updTop()}
+}catch(e){}},1000);
 
 function render(){
   const app=$('app');
+  if(RESULT){renderResult();updTop();return}
   if(tab==='trouble'){ renderTrouble(); updTop(); return; }
   const D=DATA[tab], i=S[tab];
   if(i>=D.steps.length){
@@ -326,15 +483,17 @@ function sub(){
     const ok=f.a.some(a=>norm(a)===v);
     if(!ok){allOk=false;el.classList.add('wrong');e.style.display='block';
       e.textContent = v===''?'这一项不能空着。':'不对——正确值不是这个。'+(f.type==='sel'?'想一想这一项在架构里承担什么角色。':'注意大小写、空格和完整写法。');
-    }else{el.classList.remove('wrong');e.style.display='none';}
+      recordFail(tab,i,plain(st.q),f.label,el.value.trim(),f.a[0]);
+    }else{el.classList.remove('wrong');e.style.display='none';clearFail(tab,i,f.label);}
   });
+  save();
   if(allOk){
     S[tab]=i+1; save(); render();
     window.scrollTo({top:0,behavior:'smooth'});
   }
 }
 
-function reset(m){ if(confirm('确定要把这个模块的进度清零？')){S[m]=0;save();render();} }
+function reset(m){ if(confirm('确定要把这个模块的进度清零？')){S[m]=0;Object.keys(S.fails).forEach(k=>{if(k.indexOf(m+':')===0)delete S.fails[k]});save();render();} }
 
 function renderTrouble(){
   const app=$('app');
@@ -360,9 +519,35 @@ function renderTrouble(){
   });
   app.innerHTML=h;
 }
-function pick(ti,oi){ if(S.trouble[ti]!==undefined)return; S.trouble[ti]=oi; save(); renderTrouble(); updTop(); }
+function pick(ti,oi){
+  if(S.trouble[ti]!==undefined)return;
+  S.trouble[ti]=oi;
+  if(oi!==TROUBLE[ti].a)recordFail('trouble',ti,plain(TROUBLE[ti].s),'根因选择',TROUBLE[ti].o[oi],TROUBLE[ti].o[TROUBLE[ti].a]);
+  else clearFail('trouble',ti,'根因选择');
+  save(); renderTrouble(); updTop();
+}
 
-tabs();render();updTop();
+const QS=new URLSearchParams(location.search);
+$('examStart').onclick=()=>beginExam('sim90',false);
+$('examSubmit').onclick=()=>submitExam(false);
+if(DRAFT&&examLeft()<=0){
+  /* 超过「时限 + 24 小时」视为过期草稿，直接丢弃；否则按时间到自动交卷 */
+  if(Date.now()-DRAFT.startAt>DRAFT.limitSec*1000+86400000){
+    clearDraft();
+    setTimeout(()=>alert('上次未交的卷已过期（超过 24 小时），请重新开始。'),150);
+  }else{
+    submitExam(true);
+  }
+}else if(QS.get('exam')){
+  if(DRAFT&&examLeft()>0)enterExamFromDraft();
+  else beginExam(QS.get('exam')==='180'?'full180':'sim90',true);
+}
+if(QS.get('tab')&&['net','build','scale','trouble'].indexOf(QS.get('tab'))>=0)tab=QS.get('tab');
+if(QS.get('step')!=null&&tab!=='trouble'){
+  const si=Math.max(0,parseInt(QS.get('step'),10)||0);
+  if(S[tab]>si){S[tab]=si;save()}
+}
+paintExam();tabs();render();updTop();
 $('cheat').style.display='block';
 </script>
 </body></html>
